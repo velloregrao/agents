@@ -35,6 +35,11 @@ load_dotenv(_ENV_FILE)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp.server.fastmcp import FastMCP
+from options_briefing import (
+    get_regime,
+    generate_daily_briefing,
+    find_roll_candidates,
+)
 from schwab_tools import (
     get_account_summary,
     get_positions,
@@ -193,6 +198,113 @@ def schwab_place_options_order(
         quantity     = quantity,
         order_type   = "LIMIT",
         limit_price  = limit_price,
+    )
+
+
+# ── Options intelligence ──────────────────────────────────────────────────────
+
+@mcp.tool()
+def schwab_regime_check() -> dict:
+    """
+    Classify the current market regime using VIX + SPY 50-day SMA.
+
+    Returns:
+      regime        — R1 / R2 / R3 / R4
+      label         — human-readable label (e.g. "R1 — Bull / Low Vol")
+      vix           — current VIX level
+      vix_label     — LOW / NORMAL / ELEVATED / HIGH / CRISIS
+      vix3m         — VIX 3-month (term structure context), if available
+      term_structure — contango (normal) or backwardation (stressed)
+      spy_price     — SPY last close
+      spy_50ma      — SPY 50-day SMA
+      spy_pct_vs_50ma — how far SPY is above/below its 50MA (%)
+      spy_trend     — BULLISH or BEARISH
+      bias          — recommended trading posture for this regime
+      recommended_strategies — strategies to favour right now
+      avoid         — strategies to avoid right now
+
+    Regime definitions:
+      R1: SPY > 50MA + VIX < 20  → sell premium aggressively
+      R2: SPY > 50MA + VIX ≥ 20  → defined risk only, size down
+      R3: SPY < 50MA + VIX < 20  → reduce delta, bear spreads
+      R4: SPY < 50MA + VIX ≥ 20  → maximum defence, no new shorts
+    """
+    return get_regime()
+
+
+@mcp.tool()
+def schwab_daily_briefing() -> dict:
+    """
+    Morning options briefing — reads the Options spreadsheet + live prices.
+
+    Combines three data sources:
+      1. Spreadsheet (OPEN POSITIONS sheet) — position data from last TOS export
+      2. yfinance — live underlying prices + regime check (VIX/SPY)
+      3. Spreadsheet rules — harvest triggers, DTE thresholds, delta guardrails
+
+    Returns a structured report with:
+      regime        — current R1–R4 regime with VIX + SPY trend
+      portfolio     — aggregate Greeks (theta, delta), total open P&L
+      action_summary — counts: critical / warnings / ok positions
+      critical      — positions needing action TODAY
+                       (DTE ≤ 7, 🔴 alert, "Act Now" flag)
+      warnings      — positions to address this week
+                       (DTE 8–14, harvest threshold hit, delta guardrail breach)
+      ok            — positions to hold (no action needed)
+      live_prices   — latest price for each underlying from yfinance
+
+    Run this every morning before market open.
+    The spreadsheet data reflects your last TOS export — update it after each
+    trade for accurate P&L figures.
+    """
+    return generate_daily_briefing()
+
+
+@mcp.tool()
+def schwab_find_roll(
+    underlying:   str,
+    short_strike: float,
+    short_expiry: str,
+    option_type:  str  = "CALL",
+    min_credit:   float = 0.0,
+    min_dte:      int   = 21,
+    max_dte:      int   = 75,
+) -> dict:
+    """
+    Find specific roll candidates from the live Schwab option chain.
+
+    Fetches the current cost to buy back the expiring short leg, then scans
+    future expirations for the best roll — returning bid/ask/mark/delta/theta
+    and the net credit (or debit) for each candidate.
+
+    Parameters:
+      underlying    — ticker, e.g. "QQQ", "AAPL", "SPY"
+      short_strike  — strike of the current short leg, e.g. 750.0
+      short_expiry  — expiry of the current short in YYYY-MM-DD, e.g. "2026-07-17"
+      option_type   — "CALL" or "PUT" (default "CALL")
+      min_credit    — minimum net credit to include (default 0.0 = credit-only rolls)
+                      set negative (e.g. -0.50) to allow small debit rolls
+      min_dte       — minimum DTE for the roll target (default 21)
+      max_dte       — maximum DTE for the roll target (default 75)
+
+    Returns:
+      current_short   — live mark/bid/ask/delta of the leg being bought back
+      buy_back_cost   — ask price to close the current short
+      roll_candidates — top 5 roll targets sorted by net credit (best first)
+        Each candidate: expiry, dte, strike, new_leg_bid/ask/mark,
+                        net_credit, delta, theta, IV, open interest
+
+    Example — roll QQQ 750C Jul17 to next expiry:
+      schwab_find_roll("QQQ", 750, "2026-07-17", "CALL", min_credit=0)
+    """
+    return find_roll_candidates(
+        underlying   = underlying,
+        short_strike = short_strike,
+        short_expiry = short_expiry,
+        option_type  = option_type,
+        min_credit   = min_credit,
+        min_dte      = min_dte,
+        max_dte      = max_dte,
     )
 
 
