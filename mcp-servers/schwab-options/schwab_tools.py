@@ -114,6 +114,62 @@ def get_positions() -> dict:
 
 # ── Market data ───────────────────────────────────────────────────────────────
 
+def get_futures_quotes(symbols: list[str] | None = None) -> dict:
+    """
+    Fetch real-time quotes for equity index futures.
+    Symbols use the /PREFIX format (e.g. /ES, /NQ, /RTY, /YM).
+    Schwab auto-resolves to the active front-month contract.
+    """
+    client = _get_client()
+
+    if not symbols:
+        symbols = ["/ES", "/NQ", "/RTY", "/YM"]
+
+    resp = client.get_quotes(symbols)
+    resp.raise_for_status()
+    data = resp.json()
+
+    results = {}
+    for sym, payload in data.items():
+        if sym == "errors":
+            continue
+        q   = payload.get("quote", {})
+        ref = payload.get("reference", {})
+
+        net_change = q.get("netChange")
+        prev_close = q.get("closePrice")     # settlement / prior close
+        last       = q.get("lastPrice")
+        pct_chg    = q.get("futurePercentChange")
+
+        results[ref.get("product", sym)] = {
+            "symbol":        sym,                    # e.g. /ESM26
+            "description":   ref.get("description"),
+            "last":          last,
+            "bid":           q.get("bidPrice"),
+            "ask":           q.get("askPrice"),
+            "mark":          q.get("mark"),
+            "open":          q.get("openPrice"),
+            "high":          q.get("highPrice"),
+            "low":           q.get("lowPrice"),
+            "prev_settle":   prev_close,
+            "net_change":    net_change,
+            "change_pct":    round(pct_chg, 4) if pct_chg else None,
+            "volume":        q.get("totalVolume"),
+            "open_interest": q.get("openInterest"),
+            "tick_size":     q.get("tick"),
+            "multiplier":    ref.get("futureMultiplier"),  # $ per point
+            "expiry_ts":     ref.get("futureExpirationDate"),
+            "realtime":      payload.get("realtime", False),
+        }
+
+    invalid = data.get("errors", {}).get("invalidSymbols", [])
+    return {
+        "futures":         results,
+        "invalid_symbols": invalid,
+        "as_of":           datetime.utcnow().isoformat(),
+    }
+
+
 def get_quotes(symbols: list[str]) -> dict:
     """Fetch real-time quotes for a list of symbols (stocks or option symbols)."""
     client = _get_client()

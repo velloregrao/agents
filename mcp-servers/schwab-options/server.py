@@ -43,6 +43,7 @@ from options_briefing import (
 from schwab_tools import (
     get_account_summary,
     get_positions,
+    get_futures_quotes,
     get_quotes,
     get_options_chain,
     get_order_history,
@@ -78,6 +79,36 @@ def schwab_positions() -> dict:
 
 
 # ── Market data ───────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def schwab_futures_quotes(symbols: list[str] = None) -> dict:
+    """
+    Fetch real-time quotes for equity index futures from Schwab.
+
+    Use /PREFIX format — Schwab auto-resolves to the active front-month contract:
+      /ES  → E-mini S&P 500   (multiplier $50/pt)
+      /NQ  → E-mini Nasdaq 100 (multiplier $20/pt)
+      /RTY → E-mini Russell 2000 (multiplier $50/pt)
+      /YM  → Mini Dow Jones    (multiplier $5/pt)
+
+    Call with no arguments to get all four index futures at once.
+
+    Returns for each contract:
+      last, bid, ask, mark
+      open, high, low, prev_settle
+      net_change, change_pct
+      volume, open_interest
+      tick_size, multiplier, expiry
+
+    Data is real-time during market hours (futures trade 23hrs/day, Sun–Fri).
+    Useful for pre-market gap assessment before checking your options positions.
+
+    Examples:
+      schwab_futures_quotes()                    → all four index futures
+      schwab_futures_quotes(["/ES", "/NQ"])      → S&P and Nasdaq only
+    """
+    return get_futures_quotes(symbols)
+
 
 @mcp.tool()
 def schwab_quotes(symbols: list[str]) -> dict:
