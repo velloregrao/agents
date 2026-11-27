@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPCX IPO Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy: #0a1628;
+  --navy2: #0f2040;
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --gold: #f59e0b;
+  --green: #10b981;
+  --red: #ef4444;
+  --orange: #f97316;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Sora', sans-serif;
+}
+
+html, body {
+  background: #07101f;
+  color: #e2e8f0;
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+/* KEY MODAL */
+#key-modal {
+  position: fixed; inset: 0;
+  background: rgba(7,16,31,0.95);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+#key-modal.hidden { display: none; }
+
+.modal-box {
+  background: #0f2040;
+  border: 1px solid rgba(59,130,246,0.3);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 440px;
+  width: 100%;
+  margin: 16px;
+}
+.modal-rocket { font-size: 36px; margin-bottom: 16px; }
+.modal-title { font-size: 18px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px; }
+.modal-sub { font-size: 13px; color: #64748b; line-height: 1.6; margin-bottom: 24px; }
+.modal-sub a { color: #60a5fa; text-decoration: none; }
+.modal-sub a:hover { text-decoration: underline; }
+
+.key-input-wrap { position: relative; margin-bottom: 12px; }
+.key-input {
+  width: 100%;
+  background: rgba(10,22,40,0.8);
+  border: 1px solid rgba(59,130,246,0.25);
+  border-radius: 10px;
+  color: #e2e8f0;
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 12px 40px 12px 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.key-input:focus { border-color: rgba(59,130,246,0.6); }
+.key-input::placeholder { color: #334155; }
+.toggle-vis {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer;
+  color: #475569; font-size: 16px; padding: 4px;
+}
+.toggle-vis:hover { color: #94a3b8; }
+
+.modal-note {
+  font-size: 11px; color: #475569; font-family: var(--mono);
+  margin-bottom: 20px; line-height: 1.5;
+}
+.modal-note span { color: #10b981; }
+
+.modal-btn {
+  width: 100%;
+  background: rgba(59,130,246,0.2);
+  border: 1px solid rgba(59,130,246,0.4);
+  border-radius: 10px;
+  color: #60a5fa;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.modal-btn:hover { background: rgba(59,130,246,0.3); }
+.modal-error { font-size: 12px; color: #ef4444; margin-top: 10px; font-family: var(--mono); display: none; }
+
+/* MAIN SHELL */
+.shell {
+  background: var(--navy);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(59,130,246,0.2);
+  width: 100%;
+  max-width: 760px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+}
+
+.header {
+  background: linear-gradient(135deg, #0f2040 0%, #0a1628 100%);
+  border-bottom: 1px solid rgba(59,130,246,0.25);
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logo-area { display: flex; align-items: center; gap: 12px; }
+.rocket-icon {
+  width: 36px; height: 36px;
+  background: rgba(59,130,246,0.15);
+  border: 1px solid rgba(59,130,246,0.35);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.logo-title { font-size: 14px; font-weight: 600; color: #e2e8f0; letter-spacing: 0.02em; }
+.logo-sub { font-size: 11px; color: #64748b; font-family: var(--mono); margin-top: 1px; }
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(16,185,129,0.1);
+  border: 1px solid rgba(16,185,129,0.3);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #10b981;
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; animation: pulse 2s infinite; }
+
+.key-change-btn {
+  font-size: 11px; font-family: var(--mono);
+  background: transparent;
+  border: 1px solid rgba(59,130,246,0.2);
+  color: #475569;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.key-change-btn:hover { color: #60a5fa; border-color: rgba(59,130,246,0.4); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(59,130,246,0.15);
+  background: rgba(15,32,64,0.5);
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+
+.tab {
+  padding: 12px 16px;
+  font-size: 12px; font-weight: 500;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+  user-select: none;
+}
+.tab.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+.tab:hover:not(.active) { color: #94a3b8; }
+
+.panel { display: none; padding: 20px 24px; }
+.panel.active { display: block; }
+
+/* METRICS */
+.metrics-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
+.metric-card {
+  background: rgba(15,32,64,0.8);
+  border: 1px solid rgba(59,130,246,0.15);
+  border-radius: 10px; padding: 14px;
+}
+.metric-label { font-size: 10px; font-family: var(--mono); color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.metric-value { font-size: 20px; font-weight: 600; color: #e2e8f0; line-height: 1; }
+.metric-value.gold { color: var(--gold); }
+.metric-value.green { color: var(--green); }
+.metric-value.blue { color: var(--accent2); }
+.metric-value.red { color: var(--red); }
+.metric-sub { font-size: 10px; color: #64748b; margin-top: 4px; font-family: var(--mono); }
+
+.position-card {
+  background: rgba(59,130,246,0.05);
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: 12px; padding: 16px; margin-bottom: 20px;
+}
+.position-label { font-size: 11px; font-family: var(--mono); color: #64748b; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.position-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.position-row:last-child { margin-bottom: 0; }
+.position-key { font-size: 13px; color: #94a3b8; }
+.position-val { font-size: 13px; font-family: var(--mono); color: #e2e8f0; font-weight: 500; }
+.position-val.green { color: var(--green); }
+.position-val.gold { color: var(--gold); }
+
+.section-label { font-size: 10px; font-family: var(--mono); color: #475569; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+.divider { height: 1px; background: rgba(59,130,246,0.1); margin: 16px 0; }
+
+/* TIMELINE */
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before {
+  content: ''; position: absolute; left: 8px; top: 8px; bottom: 8px;
+  width: 1px; background: rgba(59,130,246,0.2);
+}
+.tl-item { position: relative; margin-bottom: 20px; }
+.tl-dot {
+  position: absolute; left: -20px; top: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid rgba(59,130,246,0.4);
+  background: var(--navy);
+}
+.tl-dot.done { background: var(--green); border-color: var(--green); }
+.tl-dot.active-dot { background: var(--gold); border-color: var(--gold); animation: pulse 1.5s infinite; }
+.tl-dot.critical { background: var(--red); border-color: var(--red); animation: pulse 1s infinite; }
+.tl-dot.upcoming { background: transparent; border-color: rgba(59,130,246,0.4); }
+.tl-date { font-size: 10px; font-family: var(--mono); color: #64748b; margin-bottom: 3px; }
+.tl-title { font-size: 13px; font-weight: 500; color: #e2e8f0; margin-bottom: 3px; }
+.tl-desc { font-size: 12px; color: #64748b; line-height: 1.5; }
+.tl-badge {
+  display: inline-block; font-size: 10px; font-family: var(--mono);
+  padding: 2px 8px; border-radius: 10px; margin-top: 4px;
+}
+.badge-done { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+.badge-active { background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+.badge-action { background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+.badge-upcoming { background: rgba(59,130,246,0.1); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+
+/* ALERTS */
+.refresh-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.refresh-label { font-size: 11px; font-family: var(--mono); color: #475569; }
+.refresh-btn {
+  font-size: 11px; font-family: var(--mono);
+  background: transparent;
+  border: 1px solid rgba(59,130,246,0.2);
+  color: #60a5fa;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.refresh-btn:hover { background: rgba(59,130,246,0.1); }
+.refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.alert-feed { display: flex; flex-direction: column; gap: 10px; }
+.alert-item {
+  background: rgba(15,32,64,0.6);
+  border: 1px solid rgba(59,130,246,0.12);
+  border-radius: 10px; padding: 14px;
+  border-left: 3px solid transparent;
+}
+.alert-item.warn { border-left-color: var(--gold); }
+.alert-item.info { border-left-color: var(--accent); }
+.alert-item.danger { border-left-color: var(--red); }
+.alert-item.ok { border-left-color: var(--green); }
+.alert-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px; }
+.alert-title { font-size: 13px; font-weight: 500; color: #e2e8f0; }
+.alert-time { font-size: 10px; font-family: var(--mono); color: #475569; }
+.alert-body { font-size: 12px; color: #94a3b8; line-height: 1.55; }
+
+/* FIDELITY */
+.fidelity-box {
+  background: rgba(16,185,129,0.06);
+  border: 1px solid rgba(16,185,129,0.2);
+  border-radius: 10px; padding: 16px; margin-bottom: 10px;
+}
+.fidelity-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.fidelity-icon { font-size: 14px; }
+.fidelity-title { font-size: 13px; font-weight: 500; color: #10b981; }
+.fidelity-steps { font-size: 12px; color: #64748b; line-height: 1.8; }
+.fidelity-steps strong { color: #94a3b8; font-weight: 500; }
+
+/* AGENT */
+.agent-wrap { display: flex; flex-direction: column; }
+.quick-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.quick-btn {
+  font-size: 11px;
+  background: rgba(15,32,64,0.8);
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: 20px;
+  color: #64748b;
+  padding: 5px 12px;
+  cursor: pointer;
+  font-family: var(--mono);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.quick-btn:hover { color: #60a5fa; border-color: rgba(59,130,246,0.4); }
+
+.chat-msgs {
+  min-height: 240px;
+  max-height: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59,130,246,0.2) transparent;
+}
+.chat-msgs::-webkit-scrollbar { width: 4px; }
+.chat-msgs::-webkit-scrollbar-thumb { background: rgba(59,130,246,0.2); border-radius: 2px; }
+
+.msg { max-width: 88%; }
+.msg.user { align-self: flex-end; }
+.msg.agent { align-self: flex-start; }
+.msg-label { font-size: 10px; font-family: var(--mono); color: #475569; margin-bottom: 4px; }
+.msg.user .msg-label { text-align: right; }
+.msg-bubble {
+  padding: 11px 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.msg.user .msg-bubble {
+  background: rgba(59,130,246,0.2);
+  border: 1px solid rgba(59,130,246,0.3);
+  color: #e2e8f0;
+  border-bottom-right-radius: 4px;
+}
+.msg.agent .msg-bubble {
+  background: rgba(15,32,64,0.8);
+  border: 1px solid rgba(59,130,246,0.15);
+  color: #cbd5e1;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-input-row {
+  display: flex; gap: 8px; padding-top: 14px;
+  border-top: 1px solid rgba(59,130,246,0.12);
+  margin-top: 4px;
+}
+.chat-input {
+  flex: 1;
+  background: rgba(15,32,64,0.8);
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: 8px;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-family: var(--sans);
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.chat-input:focus { border-color: rgba(59,130,246,0.5); }
+.chat-input::placeholder { color: #334155; }
+.send-btn {
+  background: rgba(59,130,246,0.2);
+  border: 1px solid rgba(59,130,246,0.35);
+  border-radius: 8px;
+  color: #60a5fa;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-family: var(--sans);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.send-btn:hover { background: rgba(59,130,246,0.32); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.typing-indicator { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+.typing-indicator span {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #3b82f6;
+  animation: typing 1.2s infinite;
+}
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typing { 0%,60%,100%{opacity:0.2;transform:scale(0.8)} 30%{opacity:1;transform:scale(1)} }
+
+.alert-count-badge {
+  background: rgba(239,68,68,0.2);
+  color: #ef4444;
+  border-radius: 10px;
+  padding: 1px 6px;
+  font-size: 10px;
+  margin-left: 4px;
+}
+</style>
+</head>
+<body>
+
+<!-- API KEY MODAL -->
+<div id="key-modal">
+  <div class="modal-box">
+    <div class="modal-rocket">🚀</div>
+    <div class="modal-title">SPCX IPO Monitor</div>
+    <div class="modal-sub">
+      Enter your Anthropic API key to activate the live agent. Your key stays in memory only — never written to disk or sent anywhere except directly to <strong>api.anthropic.com</strong>.<br><br>
+      Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>
+    </div>
+    <div class="key-input-wrap">
+      <input class="key-input" id="key-input" type="password" placeholder="sk-ant-api03-..." autocomplete="off" />
+      <button class="toggle-vis" onclick="toggleKeyVis()" title="Show/hide key">👁</button>
+    </div>
+    <div class="modal-note">
+      <span>✓ Key stored in memory only</span> · Cleared on page close<br>
+      Uses claude-sonnet-4-20250514 · ~$0.01–0.05 per query
+    </div>
+    <button class="modal-btn" onclick="saveKey()">Launch Monitor →</button>
+    <div class="modal-error" id="key-error">Invalid key format. Should start with sk-ant-</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="shell">
+  <div class="header">
+    <div class="logo-area">
+      <div class="rocket-icon">🚀</div>
+      <div>
+        <div class="logo-title">SPCX IPO Monitor</div>
+        <div class="logo-sub">$20K · Fidelity allocation · Agent active</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="key-change-btn" onclick="changeKey()">⚙ API Key</button>
+      <div class="status-pill">
+        <div class="status-dot"></div>
+        LIVE
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="tab active" onclick="switchTab('overview',this)">Overview</div>
+    <div class="tab" onclick="switchTab('timeline',this)">Timeline</div>
+    <div class="tab" onclick="switchTab('alerts',this)">Alerts <span class="alert-count-badge" id="alert-badge">3</span></div>
+    <div class="tab" onclick="switchTab('fidelity',this)">Fidelity Steps</div>
+    <div class="tab" onclick="switchTab('agent',this)">Ask Agent ↗</div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="panel active" id="panel-overview">
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-label">Your Position</div>
+        <div class="metric-value gold">$20,000</div>
+        <div class="metric-sub">Indication of interest</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Target Valuation</div>
+        <div class="metric-value blue">$1.75–2T</div>
+        <div class="metric-sub">Pricing TBD roadshow</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">IPO Status</div>
+        <div class="metric-value green">S-1/A</div>
+        <div class="metric-sub">Amendment 1 · Jun 1, 2026</div>
+      </div>
+    </div>
+
+    <div class="position-card">
+      <div class="position-label">📊 Your $20K — Scenario Analysis</div>
+      <div class="position-row">
+        <span class="position-key">Est. IPO price range</span>
+        <span class="position-val">$84–$100 / share (post-split)</span>
+      </div>
+      <div class="position-row">
+        <span class="position-key">Shares at $84 (low)</span>
+        <span class="position-val green">~238 shares</span>
+      </div>
+      <div class="position-row">
+        <span class="position-key">Shares at $100 (mid)</span>
+        <span class="position-val green">~200 shares</span>
+      </div>
+      <div class="position-row">
+        <span class="position-key">Retail allocation (30% float)</span>
+        <span class="position-val gold">Oversubscribed — expect haircut</span>
+      </div>
+      <div class="position-row">
+        <span class="position-key">Realistic fill (est.)</span>
+        <span class="position-val">~$5K–$10K</span>
+      </div>
+      <div class="position-row">
+        <span class="position-key">Lock-up (your shares)</span>
+        <span class="position-val">180 days → ~Dec 2026</span>
+      </div>
+    </div>
+
+    <div class="section-label">Key figures from S-1/A</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+      <div class="metric-card">
+        <div class="metric-label">2025 Revenue</div>
+        <div class="metric-value" style="font-size:16px;">$18.7B</div>
+        <div class="metric-sub">+33% YoY</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Starlink EBITDA</div>
+        <div class="metric-value green" style="font-size:16px;">$7.2B</div>
+        <div class="metric-sub">63% margin · 2025</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">xAI Q1 Loss</div>
+        <div class="metric-value red" style="font-size:16px;">–$2.5B</div>
+        <div class="metric-sub">$10B+ annualized burn</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Musk Votes</div>
+        <div class="metric-value gold" style="font-size:16px;">~85%</div>
+        <div class="metric-sub">Class B · 10 votes/share</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="panel" id="panel-timeline">
+    <div class="refresh-row">
+      <span class="refresh-label">As of Jun 1, 2026</span>
+    </div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-date">Apr 1, 2026</div>
+        <div class="tl-title">Confidential S-1 filed with SEC</div>
+        <div class="tl-desc">Initial draft registration. SEC review period begins.</div>
+        <span class="tl-badge badge-done">✓ Complete</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-date">May 4, 2026</div>
+        <div class="tl-title">5-for-1 stock split effective</div>
+        <div class="tl-desc">All share counts retroactively adjusted in prospectus.</div>
+        <span class="tl-badge badge-done">✓ Complete</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-date">May 20, 2026</div>
+        <div class="tl-title">Public S-1 filed on SEC EDGAR</div>
+        <div class="tl-desc">First public financials for combined SpaceX + xAI + X entity. Price fields blank.</div>
+        <span class="tl-badge badge-done">✓ Complete</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-date">Jun 1, 2026</div>
+        <div class="tl-title">S-1/A Amendment No. 1 filed</div>
+        <div class="tl-desc">5% directed share program quantified. Amended credit facility (BofA, May 19). PwC auditor consent refreshed.</div>
+        <span class="tl-badge badge-done">✓ Complete · Today</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot active-dot"></div>
+        <div class="tl-date">~Jun 4–5, 2026</div>
+        <div class="tl-title">Roadshow kicks off · Price range published</div>
+        <div class="tl-desc">Goldman-led institutional presentations begin. Official price range set and disclosed publicly.</div>
+        <span class="tl-badge badge-active">⚡ Imminent</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot critical"></div>
+        <div class="tl-date">~Jun 5–7, 2026</div>
+        <div class="tl-title">🔴 ACTION: Submit Fidelity IOI</div>
+        <div class="tl-desc">Indication of Interest window opens when price range publishes. Submit $20K IOI via Fidelity → Accounts & Trade → New Issues → SPCX. First-come advantage for retail allocation.</div>
+        <span class="tl-badge badge-action">⚠ Your action required</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot upcoming"></div>
+        <div class="tl-date">~Jun 10–11, 2026</div>
+        <div class="tl-title">Pricing amendment (final S-1/A)</div>
+        <div class="tl-desc">Final prospectus with share count, IPO price, Musk voting %, proceeds. Allocation confirmations issued.</div>
+        <span class="tl-badge badge-upcoming">Upcoming</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot upcoming"></div>
+        <div class="tl-date">Jun 12, 2026</div>
+        <div class="tl-title">First day of trading — SPCX on Nasdaq</div>
+        <div class="tl-desc">Allocated shares credited to Fidelity account. Unfilled IOI funds returned. Fidelity 30-day flip restriction applies.</div>
+        <span class="tl-badge badge-upcoming">Target date</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot upcoming"></div>
+        <div class="tl-date">~Dec 2026</div>
+        <div class="tl-title">Lock-up expiry · Watch for selling pressure</div>
+        <div class="tl-desc">180-day lock-up lifts. Insider selling pressure expected. Directed share program (5%) had no lock-up — those already sold.</div>
+        <span class="tl-badge badge-upcoming">Watch date</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="panel" id="panel-alerts">
+    <div class="refresh-row">
+      <span class="refresh-label" id="alert-status">3 active alerts · Jun 1, 2026</span>
+      <button class="refresh-btn" id="alerts-refresh-btn" onclick="fetchAlerts()">↻ Check for new</button>
+    </div>
+    <div class="alert-feed" id="alert-feed">
+      <div class="alert-item danger">
+        <div class="alert-header">
+          <span class="alert-title">⚠ Anthropic contract ambiguity unresolved</span>
+          <span class="alert-time">Jun 1 · 08:30</span>
+        </div>
+        <div class="alert-body">S-1/A did not clarify the Musk vs. prospectus contradiction on Colossus deal duration ($15B/yr through 2029 vs. Musk's claimed 180-day lease). SEC may compel a further amendment before pricing. Watch for S-1/A #2 this week.</div>
+      </div>
+      <div class="alert-item warn">
+        <div class="alert-header">
+          <span class="alert-title">🔔 Roadshow imminent — IOI window opening soon</span>
+          <span class="alert-time">Jun 1 · 06:20</span>
+        </div>
+        <div class="alert-body">Roadshow expected Jun 4–5. Price range typically published same day. Queue your $20K IOI in Fidelity's New Issues section now. Confirm account holds sufficient settled cash — IOIs are cash-only, not margin.</div>
+      </div>
+      <div class="alert-item warn">
+        <div class="alert-header">
+          <span class="alert-title">🔔 5% directed share carveout — zero lock-up</span>
+          <span class="alert-time">Jun 1 · 06:16</span>
+        </div>
+        <div class="alert-body">New in S-1/A: ~$3.75B of shares go to employees and Musk's friends/family with no lock-up restriction. Day-1 selling pressure from this cohort is real. Factor into your Day 1 trading plan.</div>
+      </div>
+      <div class="alert-item ok">
+        <div class="alert-header">
+          <span class="alert-title">✓ PwC auditor consent refreshed — clean sign-off</span>
+          <span class="alert-time">Jun 1 · 06:00</span>
+        </div>
+        <div class="alert-body">PricewaterhouseCoopers re-consented to the combined SpaceX/xAI/X financials and 3-segment structure. Audit sign-off is clean — no restatements flagged in the amendment.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIDELITY STEPS -->
+  <div class="panel" id="panel-fidelity">
+    <div class="section-label">Your action plan — Fidelity IPO allocation</div>
+
+    <div class="fidelity-box">
+      <div class="fidelity-header">
+        <span class="fidelity-icon">🏦</span>
+        <span class="fidelity-title">Step 1 — Confirm eligibility (do this now)</span>
+      </div>
+      <div class="fidelity-steps">
+        <strong>Fidelity.com → Accounts & Trade → New Issues</strong><br>
+        Verify your account is IPO-eligible. Requires 36+ trades in past 12 months OR $500K+ household assets. Confirm account holds sufficient <strong>settled cash</strong> — IOIs are cash-only, not margin. Your managed account status may provide priority access — confirm with your Fidelity rep.
+      </div>
+    </div>
+
+    <div class="fidelity-box">
+      <div class="fidelity-header">
+        <span class="fidelity-icon">📋</span>
+        <span class="fidelity-title">Step 2 — Submit IOI when price range publishes (~Jun 4–5)</span>
+      </div>
+      <div class="fidelity-steps">
+        <strong>Fidelity.com → Accounts & Trade → New Issues → IPOs → SPCX</strong><br>
+        Click "Conditional Offer to Buy." Enter <strong>$20,000</strong> as dollar amount (not shares — Fidelity converts at final price). IOI is non-binding and cancellable before pricing. Submit as early as possible; Fidelity allocates retail on a first-come basis.
+      </div>
+    </div>
+
+    <div class="fidelity-box">
+      <div class="fidelity-header">
+        <span class="fidelity-icon">📬</span>
+        <span class="fidelity-title">Step 3 — Watch for allocation confirmation (~Jun 11)</span>
+      </div>
+      <div class="fidelity-steps">
+        <strong>Fidelity emails + in-app notification</strong> when allocation is confirmed (day before trading). Expect: <strong>partial fill</strong> (~$5K–$10K most likely), <strong>full fill</strong> (unlikely given oversubscription), or <strong>no allocation</strong>. Unallocated funds return immediately to your account.
+      </div>
+    </div>
+
+    <div class="fidelity-box">
+      <div class="fidelity-header">
+        <span class="fidelity-icon">📈</span>
+        <span class="fidelity-title">Step 4 — Day 1 trading discipline (Jun 12)</span>
+      </div>
+      <div class="fidelity-steps">
+        SPCX shares appear at market open. <strong>Fidelity enforces a 30-day flip restriction</strong> — selling within 30 days may result in a 60-day IPO participation ban. Hold through the 30-day window minimum. The no-lock-up directed share cohort may create early price weakness — hold your position.
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-label">Alternative exposure if allocation is thin</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+      <div class="metric-card">
+        <div class="metric-label">XOVR ETF</div>
+        <div class="metric-value" style="font-size:16px;">16.2%</div>
+        <div class="metric-sub">SpaceX weight · tradeable now</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">DXYZ</div>
+        <div class="metric-value" style="font-size:16px;">~23%</div>
+        <div class="metric-sub">Pre-IPO vehicle · listed</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">RONB ETF</div>
+        <div class="metric-value" style="font-size:16px;">14–22%</div>
+        <div class="metric-sub">SpaceX weight · tradeable now</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGENT -->
+  <div class="panel" id="panel-agent">
+    <div class="agent-wrap">
+      <div class="quick-btns">
+        <button class="quick-btn" onclick="askQuick('What changed in today\'s S-1/A amendment?')">Today's S-1/A changes</button>
+        <button class="quick-btn" onclick="askQuick('Explain the Anthropic Colossus contract risk in detail.')">Anthropic risk</button>
+        <button class="quick-btn" onclick="askQuick('Exactly how does Fidelity IPO allocation work for retail investors?')">Fidelity allocation</button>
+        <button class="quick-btn" onclick="askQuick('What are the top 5 risks to my $20K SPCX investment?')">Risk analysis</button>
+        <button class="quick-btn" onclick="askQuick('What price should I realistically expect SPCX to open at on Day 1?')">Day 1 price</button>
+        <button class="quick-btn" onclick="askQuick('Is it better to wait and buy SPCX after the IPO rather than at the IPO price?')">Wait vs buy IPO</button>
+        <button class="quick-btn" onclick="askQuick('Search for the latest SpaceX IPO news today.')">Latest news ↗</button>
+      </div>
+      <div class="chat-msgs" id="chat-msgs">
+        <div class="msg agent">
+          <div class="msg-label">SPCX AGENT</div>
+          <div class="msg-bubble">I'm monitoring the SpaceX IPO in real time — S-1 filings, pricing amendments, Fidelity IOI windows, and market signals. Ask me anything about your $20K position or what's changing. I can also search the web for breaking news.</div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chat-input" type="text" placeholder="Ask about SPCX, your allocation, risks, latest news..." onkeydown="if(event.key==='Enter' && !event.shiftKey) sendMsg()" />
+        <button class="send-btn" id="send-btn" onclick="sendMsg()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let API_KEY = '';
+
+const SYSTEM_PROMPT = `You are an IPO monitoring agent for the SpaceX (SPCX) IPO, helping an investor named Guru who plans to submit a $20,000 Indication of Interest via Fidelity. Today is June 1, 2026.
+
+Key facts:
+- S-1 filed publicly May 20, 2026. S-1/A Amendment No. 1 filed June 1, 2026.
+- Key changes in S-1/A: 5% directed share program (no lock-up) quantified; amended/restated credit facility (BofA, dated May 19, 2026) added as exhibit; PwC auditor consent refreshed.
+- Roadshow expected Jun 4-5, 2026.
+- Pricing amendment expected ~Jun 10-11, 2026.
+- Nasdaq listing target: Jun 12, 2026. Ticker: SPCX.
+- Valuation target: $1.75T–$2T. Est. IPO price: $84–$100/share (post 5-for-1 split).
+- Raise: ~$75B (largest IPO in history). 30% retail allocation.
+- Three segments: Connectivity (Starlink, $11.4B rev, $7.2B EBITDA, profitable), Space (launch, modest loss), AI (xAI + X, –$2.5B/quarter Q1 2026).
+- 2025 total revenue: $18.7B. GAAP net loss: –$4.94B. Adj. EBITDA: $6.6B.
+- Musk owns ~42% equity, controls ~85% votes via Class B (10 votes/share).
+- Anthropic Colossus contract: S-1 says $1.25B/month through May 2029 with 90-day cancellation. Musk posted it's a 180-day lease — contradiction unresolved in S-1/A.
+- 5-for-1 stock split effective May 4, 2026.
+- Fidelity: submit IOI at Accounts & Trade → New Issues → SPCX. 30-day flip restriction enforced post-allocation. Expect partial fill ($5K–$10K on $20K IOI).
+- Lock-up: 180 days for retail (~Dec 2026). Directed share program participants: no lock-up.
+- ETF alternatives: XOVR (16.2% SpaceX), DXYZ (~23%), RONB (14-22%).
+- Guru is a sophisticated financial services executive and active options trader. Be concise, specific, and actionable. No disclaimers unless asked.`;
+
+function toggleKeyVis() {
+  const inp = document.getElementById('key-input');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function saveKey() {
+  const val = document.getElementById('key-input').value.trim();
+  const err = document.getElementById('key-error');
+  if (!val.startsWith('sk-ant-')) {
+    err.style.display = 'block';
+    return;
+  }
+  err.style.display = 'none';
+  API_KEY = val;
+  document.getElementById('key-modal').classList.add('hidden');
+}
+
+function changeKey() {
+  document.getElementById('key-input').value = API_KEY || '';
+  document.getElementById('key-modal').classList.remove('hidden');
+}
+
+document.getElementById('key-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveKey();
+});
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+async function callAPI(messages, useSearch) {
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1000,
+    system: SYSTEM_PROMPT,
+    messages
+  };
+  if (useSearch) {
+    body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+  }
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': API_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+function extractText(data) {
+  return (data.content || [])
+    .filter(b => b.type === 'text')
+    .map(b => b.text)
+    .join('')
+    .trim() || 'No response received.';
+}
+
+async function fetchAlerts() {
+  if (!API_KEY) { alert('Enter your API key first (⚙ API Key button).'); return; }
+  const btn = document.getElementById('alerts-refresh-btn');
+  const status = document.getElementById('alert-status');
+  btn.disabled = true;
+  btn.textContent = '↻ Searching...';
+  status.textContent = 'Fetching latest news...';
+
+  try {
+    const data = await callAPI([{
+      role: 'user',
+      content: 'Search for the very latest SpaceX IPO news right now — any new S-1 amendments, price range announcements, roadshow updates, Fidelity retail allocation news, or Anthropic Colossus contract clarifications. Return ONLY a JSON object with this exact structure, no preamble, no markdown: {"alerts":[{"type":"danger|warn|info|ok","title":"short title under 60 chars","time":"time or date string","body":"2-3 sentence actionable summary"}]}'
+    }], true);
+
+    const text = extractText(data);
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    if (parsed.alerts && parsed.alerts.length > 0) {
+      const feed = document.getElementById('alert-feed');
+      parsed.alerts.forEach(a => {
+        const el = document.createElement('div');
+        el.className = 'alert-item ' + (a.type || 'info');
+        el.innerHTML = `<div class="alert-header"><span class="alert-title">${escHtml(a.title)}</span><span class="alert-time">${escHtml(a.time)}</span></div><div class="alert-body">${escHtml(a.body)}</div>`;
+        feed.insertBefore(el, feed.firstChild);
+      });
+      const total = feed.querySelectorAll('.alert-item').length;
+      document.getElementById('alert-badge').textContent = total;
+      status.textContent = `${total} alerts · Updated just now`;
+    } else {
+      status.textContent = 'No new alerts — checking again in a moment';
+    }
+  } catch(e) {
+    status.textContent = 'Error: ' + e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = '↻ Check for new';
+}
+
+const chatHistory = [];
+
+function askQuick(q) {
+  document.getElementById('chat-input').value = q;
+  sendMsg();
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function addMsg(role, text) {
+  const msgs = document.getElementById('chat-msgs');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'YOU' : 'SPCX AGENT';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="msg-bubble"></div>`;
+  div.querySelector('.msg-bubble').textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('chat-msgs');
+  const div = document.createElement('div');
+  div.className = 'msg agent';
+  div.id = 'typing-msg';
+  div.innerHTML = `<div class="msg-label">SPCX AGENT</div><div class="msg-bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+async function sendMsg() {
+  if (!API_KEY) { alert('Enter your API key first — click ⚙ API Key in the top right.'); return; }
+  const inp = document.getElementById('chat-input');
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  document.getElementById('send-btn').disabled = true;
+
+  addMsg('user', q);
+  chatHistory.push({ role: 'user', content: q });
+
+  const typing = addTyping();
+
+  try {
+    const useSearch = /latest|news|search|today|current|breaking|update|just|now/i.test(q);
+    const data = await callAPI(chatHistory, useSearch);
+    const reply = extractText(data);
+    chatHistory.push({ role: 'assistant', content: reply });
+    typing.querySelector('.msg-bubble').textContent = reply;
+  } catch(e) {
+    typing.querySelector('.msg-bubble').textContent = 'Error: ' + e.message + '. Check your API key.';
+  }
+  document.getElementById('chat-msgs').scrollTop = 99999;
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
